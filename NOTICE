@@ -1,0 +1,54 @@
+zugferd-rust
+Copyright 2026 Philipp Berger
+
+Licensed under the Apache License, Version 2.0.
+
+This crate is a Rust port of zugferd-ts
+(https://github.com/philipp-berger/zugferd-ts), Copyright 2026
+Philipp Berger, licensed under the Apache License, Version 2.0.
+
+This product includes PDF/A validation rule data adapted from the
+veraPDF validation profiles (https://github.com/veraPDF/veraPDF-validation-profiles),
+Copyright the veraPDF Consortium, licensed under CC-BY-4.0
+(https://creativecommons.org/licenses/by/4.0/). The rule data has been
+transformed from veraPDF's XML profile format into a Rust rule set
+(src/pdfa/rules_generated.rs).
+
+The PDF/A-3b embedding recipe (src/pdf/embedder.rs) was derived from
+node-zugferd (https://github.com/jslno/node-zugferd), Copyright jslno,
+licensed under the MIT License.
+
+The sRGB2014 ICC colour profile bundled in assets/icc/srgb2014.icc is:
+Copyright (C) International Color Consortium, 2015.
+IEC 61966-2-1 Default RGB Colour Space — sRGB2014.
+Source: https://www.color.org/srgbprofiles.xalter
+Redistributable for ICC-standard colour management use per the ICC profile
+licence (royalty-free, no fee).
+
+This product also bundles the official Factur-X 1.09.2 / ZUGFeRD 2.5.2
+profile XSDs, unmodified, under Apache-2.0 as granted by FeRD for technical
+artifacts. Original archive member paths, hashes and rights-page provenance
+are recorded in assets/schemas/cii/factur-x-1.09.2-provenance.json and
+assets/schemas/cii/NOTICE-1.09.2.md; the license text accompanies the assets.
+
+This product bundles the Factur-X 1.08 CII XSD schema set (FNFE-MPE / FeRD)
+and the OASIS Universal Business Language (UBL) 2.1 XSD schema set
+(https://docs.oasis-open.org/ubl/os-UBL-2.1/) under assets/schemas/, used
+under their respective distribution terms for validation purposes.
+
+This product bundles the EN16931 CII Schematron
+(assets/schemas/schematron/en16931-cii.sch) and compiled XSLT from ConnectingEurope/eInvoicing-EN16931, release
+validation-1.3.17, licensed under the EUPL-1.2. Source paths and SHA-256
+hashes are recorded in assets/schemas/schematron/PROVENANCE.md; the full
+license is retained alongside the artifacts.
+
+XSD validation and Schematron XPath evaluation use libxml2
+(http://www.xmlsoft.org/), licensed under the MIT License, via the `libxml`
+crate. PDF manipulation uses lopdf (https://github.com/J-F-Liu/lopdf),
+licensed under the MIT License.
+
+Note: KoSIT XRechnung BR-DE Schematron is distributed as a Saxon (XSLT 2.0)
+stylesheet and is not bundled. Its business rules are therefore not validated
+by this crate. EN16931 Schematron rules expressed in XPath 2.0 constructs are
+reported as informational "SKIP" notices rather than evaluated, because
+libxml2 implements XPath 1.0 only.

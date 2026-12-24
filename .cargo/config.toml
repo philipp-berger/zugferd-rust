@@ -1,0 +1,3 @@
+# Keep fresh library resolutions compatible with the declared minimum Rust.
+[resolver]
+incompatible-rust-versions = "fallback"

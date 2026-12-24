@@ -1,0 +1,48 @@
+name: CEN validation
+
+on:
+  pull_request:
+  push:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+jobs:
+  saxon:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install native schema engine
+        run: sudo apt-get update && sudo apt-get install -y libxml2-dev pkg-config
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: 1.95.0
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download verified Saxon and resolver
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/cen-engine"
+          cd "$RUNNER_TEMP/cen-engine"
+          curl --fail --silent --show-error --location --retry 3 \
+            -o Saxon-HE-12.4.jar \
+            https://repo.maven.apache.org/maven2/net/sf/saxon/Saxon-HE/12.4/Saxon-HE-12.4.jar
+          curl --fail --silent --show-error --location --retry 3 \
+            -o xmlresolver-5.2.2.jar \
+            https://repo.maven.apache.org/maven2/org/xmlresolver/xmlresolver/5.2.2/xmlresolver-5.2.2.jar
+          echo '575f8b696e3b6f9aa7a3bf01611b8bf1b84576b55ce29bc16656a53a147ef441  Saxon-HE-12.4.jar' | sha256sum -c -
+          echo 'efc92bd7ed32b3e57095e0b3e872051ccfbbdcc980831ef33e89e38161a85222  xmlresolver-5.2.2.jar' | sha256sum -c -
+          echo "SAXON_CLASSPATH=$RUNNER_TEMP/cen-engine/Saxon-HE-12.4.jar:$RUNNER_TEMP/cen-engine/xmlresolver-5.2.2.jar" >> "$GITHUB_ENV"
+      - name: Exercise runner safety and real XPath 2.0 execution
+        run: 'cargo test --locked --lib validator::external::tests:: -- --include-ignored'
+      - name: Exercise CEN release regressions with Saxon
+        run: cargo test --locked --test validation_cen cen_1317 -- --ignored

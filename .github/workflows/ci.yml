@@ -1,0 +1,152 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+        rust: ["1.88.0", stable]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install libxml2 (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxml2-dev pkg-config
+
+      - name: Install libxml2 (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install libxml2 pkg-config
+          echo "PKG_CONFIG_PATH=$(brew --prefix libxml2)/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: ${{ matrix.rust }}
+          components: rustfmt, clippy
+
+      - name: Record execution host and compiler
+        run: |
+          uname -a
+          rustc -Vv
+          pkg-config --modversion libxml-2.0
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Format
+        if: matrix.rust == 'stable'
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        if: matrix.rust == 'stable'
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked --all
+
+  without-validation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: "1.88.0"
+      - name: Test without native XML validation
+        run: cargo test --locked --no-default-features --all-targets
+
+  fresh-resolution:
+    name: Fresh dependencies (${{ matrix.rust }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ["1.88.0", stable]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install libxml2
+        run: sudo apt-get update && sudo apt-get install -y libxml2-dev pkg-config
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: ${{ matrix.rust }}
+      - name: Resolve dependencies from the manifest
+        run: |
+          rm Cargo.lock
+          cargo generate-lockfile
+      - name: Test fresh resolution
+        run: cargo test --locked --all
+
+  mustang:
+    name: Mustang ${{ matrix.validation }} validity
+    strategy:
+      fail-fast: false
+      matrix:
+        validation: [pdf, xml]
+    runs-on: ubuntu-24.04
+    env:
+      MUSTANG_VERSION: 2.26.0
+      MUSTANG_SHA256: 42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install libxml2
+        run: sudo apt-get update && sudo apt-get install -y libxml2-dev pkg-config
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download Mustang-CLI
+        run: |
+          curl -fsSL -o mustang.jar \
+            "https://github.com/ZUGFeRD/mustangproject/releases/download/core-${MUSTANG_VERSION}/Mustang-CLI-${MUSTANG_VERSION}.jar"
+          echo "${MUSTANG_SHA256}  mustang.jar" | sha256sum -c -
+
+      - name: Generate sample PDFs
+        run: cargo run --locked --example mustang_sample -- samples
+
+      - name: Test validation report gates
+        run: python3 -m unittest discover -s .github/scripts -p test_mustang_report.py
+
+      # Mustang exits 0 and reports an overall valid summary even when PDF/A
+      # fails, so gate on the report content.
+      - name: Generate Mustang reports
+        run: |
+          status=0
+          for pdf in samples/*.pdf; do
+            report="${pdf%.pdf}.xml"
+            java -Djava.awt.headless=true -jar mustang.jar --no-notices \
+              --action validate --source "$pdf" > "$report" || status=1
+            cat "$report"
+          done
+          exit $status
+
+      - name: Check ${{ matrix.validation }} validity independently
+        if: always()
+        run: python3 .github/scripts/check_mustang_report.py "${{ matrix.validation }}" samples/*.xml

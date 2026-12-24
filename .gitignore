@@ -1,0 +1,6 @@
+/target
+**/*.rs.bk
+.DS_Store
+.claude/
+.omc/
+docs/port-notes/

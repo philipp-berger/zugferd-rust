@@ -1,0 +1,40 @@
+[package]
+name = "zugferd-rs"
+version = "0.2.3"
+edition = "2021"
+rust-version = "1.88"
+license = "Apache-2.0"
+description = "Pure-Rust ZUGFeRD 2.x / Factur-X + XRechnung e-invoice library — generate, embed (PDF/A-3b), parse, and validate (XSD + EN16931 Schematron). Rust port of @nexenio/zugferd-ts."
+authors = ["Philipp Berger"]
+keywords = ["zugferd", "factur-x", "e-invoice", "en16931", "xrechnung"]
+categories = ["encoding", "parsing"]
+repository = "https://github.com/philipp-berger/zugferd-rust"
+homepage = "https://github.com/philipp-berger/zugferd-rust"
+readme = "README.md"
+exclude = ["docs/", ".github/"]
+
+[lib]
+name = "zugferd"
+
+[features]
+default = ["validation"]
+# XML schema, Schematron and external validation; requires system libxml2.
+validation = ["dep:libxml"]
+
+[dependencies]
+rust_decimal = { version = "1", features = ["serde"] }
+rust_decimal_macros = "1"
+roxmltree = "0.21.2"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+thiserror = "2"
+lopdf = "0.47"
+libxml = { version = "0.3.23", optional = true }
+sha2 = "0.11.1"
+flate2 = "1"
+regex = "1"
+once_cell = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+pretty_assertions = "1"
